@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         requestAccessibilityIfNeeded()
+        AccessibilityPermission.shared.startMonitoring()
 
         let persistence = PersistenceController.shared
         clipboardMonitor = ClipboardMonitor(persistence: persistence)

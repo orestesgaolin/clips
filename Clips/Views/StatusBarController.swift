@@ -8,6 +8,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var observer: NSObjectProtocol?
     private var menuShortcutObserver: NSObjectProtocol?
+    private var permissionObserver: NSObjectProtocol?
     private var activeMenu: NSMenu?
     private var menuKeyMonitor: Any?
     /// When true, selections in the currently open menu paste as plain text.
@@ -27,14 +28,25 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func setupStatusItem() {
         guard Preferences.iconStyle == .shown else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = item.button {
-            button.image = NSImage(
-                systemSymbolName: "doc.on.clipboard",
-                accessibilityDescription: "Clips"
-            )
-        }
-        item.menu = buildMenu()
         statusItem = item
+        updateStatusIcon()
+        item.menu = buildMenu()
+    }
+
+    /// A warning icon while Clips cannot paste, so the problem is visible
+    /// before the user picks an item and nothing happens.
+    private func updateStatusIcon() {
+        guard let button = statusItem?.button else { return }
+        if AccessibilityPermission.shared.isGranted {
+            button.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "Clips")
+            button.toolTip = nil
+        } else {
+            button.image = NSImage(
+                systemSymbolName: "exclamationmark.triangle.fill",
+                accessibilityDescription: "Clips needs Accessibility access"
+            )
+            button.toolTip = "Clips needs Accessibility access to paste"
+        }
     }
 
     private func observeChanges() {
@@ -43,6 +55,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            self?.statusItem?.menu = self?.buildMenu()
+        }
+
+        permissionObserver = NotificationCenter.default.addObserver(
+            forName: .accessibilityPermissionDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateStatusIcon()
             self?.statusItem?.menu = self?.buildMenu()
         }
 
@@ -70,6 +91,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func buildMenu() -> NSMenu {
         let menu = ClipsMenu()
         menu.delegate = self
+
+        if !AccessibilityPermission.shared.isGranted {
+            let warning = NSMenuItem(
+                title: "Allow Accessibility Access to Paste…",
+                action: #selector(openAccessibilitySettings),
+                keyEquivalent: ""
+            )
+            warning.target = self
+            warning.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+            warning.toolTip = "Without it, selecting an item only copies it"
+            menu.addItem(warning)
+            menu.addItem(.separator())
+        }
 
         let entries = fetchEntries()
         let inlineCount = min(Preferences.inlineItemCount, entries.count)
@@ -293,6 +328,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         keyUp?.flags = .maskCommand
         keyDown?.post(tap: .cgAnnotatedSessionEventTap)
         keyUp?.post(tap: .cgAnnotatedSessionEventTap)
+    }
+
+    @objc private func openAccessibilitySettings() {
+        AccessibilityPermission.shared.openSettings()
     }
 
     @objc private func openPreferences() {

@@ -130,6 +130,13 @@ private struct GeneralTab: View {
     @AppStorage("plainTextPasteModifier") private var plainTextPasteModifier = Preferences.PlainTextPasteModifier.option.rawValue
 
     var body: some View {
+        VStack(spacing: 0) {
+            AccessibilityWarning()
+            generalForm
+        }
+    }
+
+    private var generalForm: some View {
         Form {
             Toggle("Launch at login", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { _, newValue in
@@ -515,7 +522,7 @@ private struct IgnoredPagesTab: View {
 
     @State private var ignoredPages: [String] = Preferences.ignoredPages
     @State private var newPage = ""
-    @State private var isAccessibilityGranted = AXIsProcessTrusted()
+    @ObservedObject private var permission = AccessibilityPermission.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -560,15 +567,18 @@ private struct IgnoredPagesTab: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if !isAccessibilityGranted {
-                Label("Without the Accessibility permission only Chromium browsers (Chrome, Dia, Arc...) report the page, and not for every copy. Safari needs the permission.", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+            if !permission.isGranted {
+                HStack(alignment: .top) {
+                    Label("Without the Accessibility permission only Chromium browsers (Chrome, Dia, Arc...) report the page, and not for every copy. Safari needs the permission.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Open Settings…") { permission.openSettings() }
+                }
             }
         }
         .padding()
-        .onAppear { isAccessibilityGranted = AXIsProcessTrusted() }
     }
 
     private func add(_ page: String) {
@@ -584,3 +594,62 @@ private struct IgnoredPagesTab: View {
     }
 }
 
+// MARK: - Accessibility
+
+/// Shown at the top of General while Clips cannot paste or read browser pages.
+private struct AccessibilityWarning: View {
+    @ObservedObject private var permission = AccessibilityPermission.shared
+
+    var body: some View {
+        if !permission.isGranted {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Clips needs Accessibility access")
+                            .font(.headline)
+                        Text("Without it, selecting an item only copies it, and Ignored Pages cannot see Safari pages.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Button("Open Settings…") { permission.openSettings() }
+                        .buttonStyle(.borderedProminent)
+                        .help("Privacy & Security → " + AccessibilityPermission.pane)
+                }
+                Divider()
+                Text("Privacy & Security → " + AccessibilityPermission.pane)
+                    .font(.callout.weight(.medium))
+                if AccessibilityPermission.supportsDrag {
+                    RemovePreviousEntry()
+                        .font(.callout)
+                    Text("Then drag Clips to the list. If access still fails, quit and reopen Clips.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Allow access for Clips. If access still fails, check the app path below and reopen Clips.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Text(Bundle.main.bundlePath)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button("Reveal in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                    }
+                }
+            }
+            .padding(12)
+            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .padding([.horizontal, .top])
+        }
+    }
+}
