@@ -219,10 +219,13 @@ private struct GeneralTab: View {
 
             Divider()
           
+#if !APP_STORE
+            // The App Store updates its own builds, which do not include Sparkle.
             Button("Check for Updates…") {
               (NSApp.delegate as? AppDelegate)?.checkForUpdates(nil)
             }
-          
+#endif
+
             HStack {
               Text("Version:")
               Text(AppDelegate.appVersionString)
