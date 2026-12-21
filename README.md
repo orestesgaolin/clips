@@ -31,16 +31,17 @@ A lightweight macOS clipboard manager that lives in your menu bar.
 ## Requirements
 
 - macOS 15 (Sequoia) or later
-- Accessibility permission (for paste simulation)
+- Accessibility permission (for paste simulation and for reading the address of the current browser page when Ignored Pages are set)
 
 ## Preferences
 
 ![](docs/screenshot_app.png)
 
-- **General** — launch at login, max history, sort order, paste shortcut
+- **General** — launch at login, max history, sort order, paste shortcut, ignoring passwords and temporary content (copies marked with `org.nspasteboard.ConcealedType` or `org.nspasteboard.TransientType`)
 - **Appearance** — icon style, inline/group item counts, character limits, inline images
 - **History** — search, copy, and delete entries
 - **Ignored Apps** — exclude apps from clipboard monitoring
+- **Ignored Pages** — exclude browser pages (for example `passwords.google.com` or `chrome://password-manager`) from clipboard monitoring
 
 # Acknowledgements
 

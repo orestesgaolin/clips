@@ -9,7 +9,7 @@ private struct WindowHeightKey: PreferenceKey {
 
 struct PreferencesView: View {
     enum Tab: CaseIterable {
-        case general, appearance, history, ignoredApps
+        case general, appearance, history, ignoredApps, ignoredPages
 
         var label: String {
             switch self {
@@ -17,6 +17,7 @@ struct PreferencesView: View {
             case .appearance: "Appearance"
             case .history: "History"
             case .ignoredApps: "Ignored Apps"
+            case .ignoredPages: "Ignored Pages"
             }
         }
         var icon: String {
@@ -25,6 +26,7 @@ struct PreferencesView: View {
             case .appearance: "paintbrush"
             case .history: "clock"
             case .ignoredApps: "xmark.app"
+            case .ignoredPages: "network.slash"
             }
         }
     }
@@ -56,6 +58,9 @@ struct PreferencesView: View {
                     .frame(minHeight: 400)
             case .ignoredApps:
                 IgnoredAppsTab()
+                    .frame(minHeight: 400)
+            case .ignoredPages:
+                IgnoredPagesTab()
                     .frame(minHeight: 400)
             }
         }
@@ -120,6 +125,7 @@ private struct GeneralTab: View {
     @AppStorage("maxHistory") private var maxHistory = 100
     @AppStorage("sortOrder") private var sortOrder = "newest"
     @AppStorage("pastingMovesToTop") private var pastingMovesToTop = true
+    @AppStorage("ignoreConcealedContent") private var ignoreConcealedContent = true
     @AppStorage("menuNumberShortcutModifier") private var menuNumberShortcutModifier = Preferences.MenuNumberShortcutModifier.none.rawValue
     @AppStorage("plainTextPasteModifier") private var plainTextPasteModifier = Preferences.PlainTextPasteModifier.option.rawValue
 
@@ -146,6 +152,12 @@ private struct GeneralTab: View {
             .pickerStyle(.menu)
 
             Toggle("Pasting moves item to top", isOn: $pastingMovesToTop)
+
+            Toggle("Ignore passwords and temporary content", isOn: $ignoreConcealedContent)
+
+            Text("Skips copies that an app marks as concealed or transient, as password managers do")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
             Divider()
 
@@ -488,3 +500,87 @@ private struct IgnoredAppsTab: View {
         return NSWorkspace.shared.icon(forFile: url.path)
     }
 }
+
+// MARK: - Ignored Pages
+
+private struct IgnoredPagesTab: View {
+    /// Password pages of the common browsers and password managers.
+    private static let passwordPages = [
+        "passwords.google.com",
+        "chrome://password-manager",
+        "about:logins",
+        "1password.com",
+        "vault.bitwarden.com",
+    ]
+
+    @State private var ignoredPages: [String] = Preferences.ignoredPages
+    @State private var newPage = ""
+    @State private var isAccessibilityGranted = AXIsProcessTrusted()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Clipboard changes made in a browser on these pages will be ignored:")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            List {
+                ForEach(ignoredPages, id: \.self) { page in
+                    HStack {
+                        Image(systemName: "globe")
+                            .foregroundStyle(.secondary)
+                        Text(page)
+                        Spacer()
+                        Button {
+                            ignoredPages.removeAll { $0 == page }
+                            Preferences.ignoredPages = ignoredPages
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                                .foregroundStyle(.red)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+            .frame(minHeight: 120)
+
+            HStack {
+                TextField("passwords.google.com", text: $newPage)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { add(newPage) }
+                Button("Add") { add(newPage) }
+                    .disabled(newPage.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Add Password Pages") {
+                    Self.passwordPages.forEach { add($0) }
+                }
+                .disabled(Self.passwordPages.allSatisfy(ignoredPages.contains))
+            }
+
+            Text("A domain such as 1password.com also covers its subdomains, and example.com/vault only covers that part of the site. Start with a scheme to cover browser pages, for example chrome://password-manager or about:logins.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !isAccessibilityGranted {
+                Label("Without the Accessibility permission only Chromium browsers (Chrome, Dia, Arc...) report the page, and not for every copy. Safari needs the permission.", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding()
+        .onAppear { isAccessibilityGranted = AXIsProcessTrusted() }
+    }
+
+    private func add(_ page: String) {
+        let page = page.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !page.isEmpty else { return }
+        if !ignoredPages.contains(page) {
+            ignoredPages.append(page)
+            Preferences.ignoredPages = ignoredPages
+        }
+        if page == newPage.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            newPage = ""
+        }
+    }
+}
+

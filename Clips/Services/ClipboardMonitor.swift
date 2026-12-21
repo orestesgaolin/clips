@@ -34,14 +34,33 @@ enum ClipboardContentHasher {
 }
 
 final class ClipboardMonitor {
+    /// Markers that apps put on content that should not be kept in a
+    /// clipboard history, see http://nspasteboard.org
+    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+
     private let persistence: PersistenceController
+    private let pasteboard: NSPasteboard
+    private let frontmostApp: () -> NSRunningApplication?
+    private let ignoredPages: () -> [String]
+    private let ignoresMarkedContent: () -> Bool
     private var timer: Timer?
     private var lastChangeCount: Int
     var shouldSkipNextChange = false
 
-    init(persistence: PersistenceController) {
+    init(
+        persistence: PersistenceController,
+        pasteboard: NSPasteboard = .general,
+        frontmostApp: @escaping () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },
+        ignoredPages: @escaping () -> [String] = { Preferences.ignoredPages },
+        ignoresMarkedContent: @escaping () -> Bool = { Preferences.ignoreConcealedContent }
+    ) {
         self.persistence = persistence
-        self.lastChangeCount = NSPasteboard.general.changeCount
+        self.pasteboard = pasteboard
+        self.frontmostApp = frontmostApp
+        self.ignoredPages = ignoredPages
+        self.ignoresMarkedContent = ignoresMarkedContent
+        self.lastChangeCount = pasteboard.changeCount
     }
 
     func start() {
@@ -55,8 +74,7 @@ final class ClipboardMonitor {
         timer = nil
     }
 
-    private func checkForChanges() {
-        let pasteboard = NSPasteboard.general
+    func checkForChanges() {
         guard pasteboard.changeCount != lastChangeCount else { return }
         lastChangeCount = pasteboard.changeCount
 
@@ -69,9 +87,23 @@ final class ClipboardMonitor {
         let types = item.types
         guard !types.isEmpty else { return }
 
-        if let bundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+        if ignoresMarkedContent(),
+           types.contains(Self.concealedType) || types.contains(Self.transientType) {
+            return
+        }
+
+        let sourceApp = frontmostApp()
+        if let bundleId = sourceApp?.bundleIdentifier,
            Preferences.ignoredApps.contains(bundleId) {
             return
+        }
+
+        let ignoredPages = ignoredPages()
+        if !ignoredPages.isEmpty {
+            let pageURLs = BrowserPageReader.pageURLs(item: item, frontmostApp: sourceApp)
+            if IgnoredPageMatcher.firstMatch(urls: pageURLs, patterns: ignoredPages) != nil {
+                return
+            }
         }
 
         var representations: [(String, Data)] = []
@@ -109,8 +141,8 @@ final class ClipboardMonitor {
         entry.useCount = 0
         entry.isPinned = false
         entry.contentHash = hash
-        entry.sourceAppBundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        entry.sourceAppName = NSWorkspace.shared.frontmostApplication?.localizedName
+        entry.sourceAppBundleId = sourceApp?.bundleIdentifier
+        entry.sourceAppName = sourceApp?.localizedName
         entry.title = generateTitle(item: item, types: types)
 
         for (typeId, data) in representations {

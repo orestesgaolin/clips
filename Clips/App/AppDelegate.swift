@@ -80,6 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func requestAccessibilityIfNeeded() {
+        // The tests are hosted in the app and must not raise the system prompt.
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["XCTestBundlePath"] == nil,
+              environment["XCTestConfigurationFilePath"] == nil
+        else { return }
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
         AXIsProcessTrustedWithOptions(options)
     }

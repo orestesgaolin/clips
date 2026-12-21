@@ -87,10 +87,10 @@
     <h2>Frequently Asked Questions</h2>
 
     <h2>Why does Clips need Accessibility permission?</h2>
-    <p>Clips simulates the <strong>⌘V</strong> keyboard shortcut to paste items on your behalf. macOS requires Accessibility access for apps to generate keyboard events. The permission is used <em>only</em> for paste simulation and nothing else.</p>
+    <p>Clips simulates the <strong>⌘V</strong> keyboard shortcut to paste items on your behalf. macOS requires Accessibility access for apps to generate keyboard events. If you use <strong>Preferences › Ignored Pages</strong>, the permission is also used to read the address of the current browser page when you copy, so that copies from the pages you listed are skipped. It is used for nothing else.</p>
 
     <h2>My clipboard isn't being captured from a specific app</h2>
-    <p>Check <strong>Preferences › Ignored Apps</strong>. If the app is listed there, remove it. Some password managers also actively suppress clipboard monitoring by other apps—this is expected behavior.</p>
+    <p>Check <strong>Preferences › Ignored Apps</strong>. If the app is listed there, remove it. For a browser, also check <strong>Preferences › Ignored Pages</strong>. Password managers and browsers also mark copied passwords as concealed, and Clips does not keep those while <strong>Preferences › General › Ignore passwords and temporary content</strong> is on.</p>
 
     <h2>How do I change the global hotkey?</h2>
     <p>Open <strong>Preferences › General</strong> and click the shortcut field next to "Paste shortcut" to record a new key combination.</p>

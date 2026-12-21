@@ -223,4 +223,20 @@ enum Preferences {
         get { defaults.stringArray(forKey: "ignoredApps") ?? [] }
         set { defaults.set(newValue, forKey: "ignoredApps") }
     }
+
+    /// Skips content that its app marked as concealed (passwords) or
+    /// transient (temporary values), on by default.
+    static var ignoreConcealedContent: Bool {
+        get {
+            defaults.object(forKey: "ignoreConcealedContent") == nil ? true : defaults.bool(forKey: "ignoreConcealedContent")
+        }
+        set { defaults.set(newValue, forKey: "ignoreConcealedContent") }
+    }
+
+    /// URL patterns of pages whose clipboard changes are not kept,
+    /// see `IgnoredPageMatcher` for how a pattern is read.
+    static var ignoredPages: [String] {
+        get { defaults.stringArray(forKey: "ignoredPages") ?? [] }
+        set { defaults.set(newValue, forKey: "ignoredPages") }
+    }
 }
