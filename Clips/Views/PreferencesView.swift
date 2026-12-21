@@ -64,7 +64,7 @@ struct PreferencesView: View {
                     .frame(minHeight: 400)
             }
         }
-        .frame(width: 520)
+        .frame(width: 560)
         .background(GeometryReader { geo in
             Color.clear.preference(key: WindowHeightKey.self, value: geo.size.height)
         })
@@ -100,6 +100,7 @@ private struct PrefsTabButton: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.icon)
                     .font(.system(size: 18))
+                    .frame(height: 24)
                 Text(tab.label)
                     .font(.system(size: 11))
             }
@@ -165,6 +166,8 @@ private struct GeneralTab: View {
             Text("Skips copies that an app marks as concealed or transient, as password managers do")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 340, alignment: .leading)
 
             Divider()
 
@@ -211,6 +214,8 @@ private struct GeneralTab: View {
             Text("Hold this key while selecting an item to paste it as plain text")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 340, alignment: .leading)
 
             Divider()
           
